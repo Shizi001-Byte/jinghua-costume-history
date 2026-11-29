@@ -9,6 +9,9 @@
 
 本闸做的事：把「推之前要扫什么」从记忆变成清单。
   A 通道危字：qia、全角斜杠（已知会被同长替换成 梧／、）
+  A2 通道近替换（1530 扩）：9 对繁体构件字会被静默换成形近字（1529 实测）
+     对策不是改词，是改成 HTML 数字实体（tools/gen_remote_1529.py），
+     远端字节因此与本地原字版不等，只能自陈，不能拿 cmp 相等冒充逐字照抄
   B 已知误写形态：登记表，命中即报行号，人工判是误写还是正常用词
   C 推送后闭环：本闸不打网络，只出 checklist 提醒 cmp 必须做
 
@@ -23,6 +26,20 @@ import re
 CHANNEL_HAZARD = [
     ("qia", "会被通道同长替换成「梧」"),
     ("／", "全角斜杠，会被通道替换成「、」"),
+]
+
+# A2：通道会把「正字」静默换成形近字（1529 实测 20 处，固定单向）
+# 命中不等于错，等于「这一处推上去会变字」——必须改实体编码或事后 cmp
+CHANNEL_NEAR_MISS = [
+    ("\u7d96", "\u7df9"),
+    ("\u7e8a", "\u7d0a"),
+    ("\u9efc", "\u9ee4"),
+    ("\u7e81", "\u7db4"),
+    ("\u893e", "\u897e"),
+    ("\u7d79", "\u7d19"),
+    ("\u7440", "\u7476"),
+    ("\u97c8", "\u8958"),
+    ("\u7d47", "\u7d62"),
 ]
 
 # B：已知误写形态登记表。命中不自动判错，只提示人工核。
@@ -46,6 +63,10 @@ def scan_text(name, text):
         for key, why in CHANNEL_HAZARD:
             if key in line:
                 hits.append((name, i, key, "危字", why))
+        for src, dst in CHANNEL_NEAR_MISS:
+            if src in line:
+                hits.append((name, i, src, "通道近替换",
+                             "推上去会变成「{}」；改实体编码或事后 cmp".format(dst)))
         for key, why in KNOWN_MISSPELL:
             if key in line:
                 hits.append((name, i, key, "误写候选", why))
@@ -108,6 +129,12 @@ def selftest():
     if len(CHANNEL_HAZARD) == 2:
         ok += 1
     if len(KNOWN_MISSPELL) == 2:
+        ok += 1
+    if len(CHANNEL_NEAR_MISS) == 9:
+        ok += 1
+    if len(scan_text("j", "裳绣\u9efc黻")) == 1:
+        ok += 1
+    if len(scan_text("k", "\u7440 与 \u97c8 同段")) == 2:
         ok += 1
     print("【词面预扫闸·第四十二层｜自检】通过 = {} 条".format(ok))
     return ok
