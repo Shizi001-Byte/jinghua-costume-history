@@ -51,7 +51,7 @@ def rows19():
 
 
 def report():
-    print('【日出界的外样本检验·卷十二十九年度 9 块】')
+    print('【日出界的外样本检验·卷十二十九年段 9 块】')
     print('  卷十一 17/18 年：12 块')
     hit12 = sum(1 for r in S17 if r[7])
     print(f'    日出界命中 {hit12}/12')
