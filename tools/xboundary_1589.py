@@ -26,6 +26,7 @@ BOOKS = {
 }
 DST = os.path.join(BASE, 'data', 'xboundary_1589.json')
 
+EDGE = '门城牆墙宫京殿阙阙街巷桥津渡关隘塞垒堡营'
 # 实体边界字（含变体）
 EDGE_SET = set('门城牆墙宫京殿阙街巷桥津渡关隘塞垒堡营塘沟濠河')
 
@@ -60,7 +61,7 @@ def classify_x(pre4):
     last = pre4[-1]
     if last in EDGE_SET:
         return 'EDGE', last
-    if last in '、，。○\u3000 \n':
+    if last in '、，。○　 0123456789':
         return 'NONE', last
     return 'OTHER', pre4[-2:]
 
