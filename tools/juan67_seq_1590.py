@@ -38,7 +38,7 @@ def find(s, key):
 def main():
     s, seg = load(A, B)
     items = split_items(seg, A)
-    # 特种：内使冠服内的弘治元年边镃奏（蟒无角无足）
+    # 特种：内使冠服内的弘治元年边镛奏（蟒无角无足）
     i_bian = s.find('蟒无角')
     i_25 = s.find('二十五年，令文武官父兄')
     i_1 = s.find('内外官父、兄、伯、叔')
