@@ -68,7 +68,7 @@ def main():
             res['wai'][tag + '_at_rel'] = k
 
     # 关键词在全文的出现数与位置
-    for kw in ['兜子', '山松特髻', '特髻', '霞帔二条', '掩纽', '落褶']:
+    for kw in ['兜子', '山松特髻', '特髻', '霞帔二条', '掩纽', '落摺']:
         res.setdefault('kw', {})[kw] = [m.start() for m in re.finditer(re.escape(kw), t)][:20]
 
     io.open(OUT, 'w', encoding='utf-8').write(json.dumps(res, ensure_ascii=False, indent=2))
