@@ -66,7 +66,7 @@ def fomian(txts):
 
 
 def jili_ranks(txts):
-    """集礼内外命妇七档：花钗N树／两愽鬓N钿／翟衣N等。"""
+    """集礼内外命妇七档：花钗N树／两愽鬂N钿／翟衣N等。"""
     t = txts['jili']
     a = t.find('　　内外命妇冠服')
     b = t.find('　　宫人冠服', a)
