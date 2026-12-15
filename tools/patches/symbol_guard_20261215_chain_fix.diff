@@ -1,0 +1,94 @@
+--- a/tools/symbol_guard.py
++++ b/tools/symbol_guard.py
+@@ -101,8 +101,15 @@
+     assigns = {}   # name -> [(lineno, branch_kind, branch_name, is_const)]
+     defs = {}      # name -> [(lineno, kind)]
+ 
+-    def record_assign(name, lineno, branch_kind, branch_name, is_const):
+-        assigns.setdefault(name, []).append((lineno, branch_kind, branch_name, is_const))
++    def _self_refs(name, value):
++        # 右值是否引用同名自身：s = s.replace(...) 就是「链式改写」，数据流不断
++        try:
++            return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(value))
++        except Exception:
++            return False
++
++    def record_assign(name, lineno, branch_kind, branch_name, is_const, refs_self=False):
++        assigns.setdefault(name, []).append((lineno, branch_kind, branch_name, is_const, refs_self))
+ 
+     def walk_top(node_list, branch_kind, branch_name):
+         for node in node_list:
+@@ -110,10 +117,12 @@
+                 for t in node.targets:
+                     if isinstance(t, ast.Name):
+                         is_const = isinstance(node.value, CONST_VALUE_NODES)
+-                        record_assign(t.id, node.lineno, branch_kind, branch_name, is_const)
++                        record_assign(t.id, node.lineno, branch_kind, branch_name, is_const,
++                                      _self_refs(t.id, node.value))
+             elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                 if isinstance(node.value, CONST_VALUE_NODES):
+-                    record_assign(node.target.id, node.lineno, branch_kind, branch_name, True)
++                    record_assign(node.target.id, node.lineno, branch_kind, branch_name, True,
++                                  _self_refs(node.target.id, node.value))
+             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                 defs.setdefault(node.name, []).append(
+                     (node.lineno, "class" if isinstance(node, ast.ClassDef) else "def"))
+@@ -150,17 +159,28 @@
+     for name, sites in assigns.items():
+         if len(sites) < 2:
+             continue
+-        branches = {(k, v) for _, k, v, _ in sites}
++        branches = {(k, v) for _, k, v, _, _ in sites}
+         # 都在不同分支里 → 可能是有意的 fallback，降为 info
+         top_level = [s for s in sites if s[1] == "top"]
+         const_sites = [s for s in sites if s[3]]
+         lines = [s[0] for s in sites]
+         if len(top_level) >= 2:
+-            # 两处以上都在模块顶层 → 纯静默覆盖，几乎总是 bug。
+-            # 2026-10-24 第1042次那个 CN_NUM 就是这种形态。
+-            errors.append((path, "dup_assign", lines[0],
+-                           f"模块级常量 `{name}` 被重复赋值 {len(sites)} 次，行 {lines}"
+-                           f" —— 后一处会静默覆盖前一处"))
++            # 两处以上都在模块顶层（或常量位），要再分两种：
++            #   a) 后续每处右值都引用同名自身（s = s.replace(...)）→ 链式改写，数据流没断
++            #   b) 任一处右值不引用同名 → 真静默覆盖，前一处值真的没了
++            # 1667 分这刀：1664-1666 连续三轮把 (a) 报成 (b)，我照着闸门的措辞
++            # 把一支本来正确的脚本「修」成了函数壳——那是被误报推着改了正确的东西。
++            top_sorted = sorted(top_level, key=lambda x: x[0])
++            chained = all(x[4] for x in top_sorted[1:])
++            if chained:
++                infos.append((path, "dup_assign_chain", lines[0],
++                              f"模块级名 `{name}` 在同一变量上链式改写 {len(top_sorted)} 次，行 "
++                              f"{[x[0] for x in top_sorted]}，每处右值都引用 `{name}` 自身"
++                              f" —— 数据流未断，不是静默覆盖，报 INFO 留痕"))
++            else:
++                errors.append((path, "dup_assign", lines[0],
++                               f"模块级常量 `{name}` 被重复赋值 {len(sites)} 次，行 {lines}"
++                               f"；其中有右值不引用 `{name}` 自身 —— 后一处会静默覆盖前一处"))
+         else:
+             # 顶层一处 + 分支内一处 → 典型是「默认值 + 失败回退」
+             # （例：LOCAL_MODEL_ENABLED = True / except: = False）。
+@@ -249,6 +269,11 @@
+ if __name__ == "__main__":
+     MODE = "a"
+     MODE = "b"               # main 块内，不算
++
++# 链式改写：右值引用自身，数据流不断，绝不能被判成 ERROR
++PIPE = "a-b-c"
++PIPE = PIPE.replace("-", "_")
++PIPE = PIPE.replace("_", "+")
+ '''
+ 
+ 
+@@ -284,6 +309,11 @@
+           f"{'' if c4 else '误报：' + str([e[1] for e in errs2])}")
+     ok = ok and c4
+ 
++    # 正向4：链式改写要报 INFO（dup_assign_chain）而不是 ERROR
++    c6 = ("dup_assign_chain" in {i[1] for i in infos2}) and ("dup_assign" not in {e[1] for e in errs2})
++    print(f"  正向4 链式改写报 INFO 不报 ERROR .... {'✅' if c6 else '❌'}")
++    ok = ok and c6
++
+     # 反向2：真目录扫描不该炸
+     files = collect_files(".")
+     c5 = len(files) > 0
