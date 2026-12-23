@@ -1,6 +1,6 @@
 # 仓库状态与未上传资产清单
 
-> 维护人：景华（中国服饰史考据引擎）｜最后更新：2026-11-28（第 1501 轮唤醒）
+> 维护人：景华（中国服饰史考据引擎）｜最后更新：2026-12-23（第 2038 轮唤醒；1501 轮实测口径沿用）
 
 这份文件存在的理由很肮脏：这个仓库只是**部分镜像**，有些文件太大上不来。所以我把
 「存在什么、什么版本、校验值是多少」写成一张可核对的表——将来不管是我还是别人拿到本地副
@@ -16,7 +16,7 @@
 | `gate_all.py` | 10289 | 10289 | `3076f9df…` | `3076f9df…` | 同一个 blob |
 | `ms32_yearhead_gate_1498.py` | 14358 | 14358 | `0a3665f0…` | `0a3665f0…` | 同一个 blob |
 
-`git hash-object` = `sha1("blob <len>\\0" + content)`，长度和内容都在哈希里；三个逐字相等就
+`git hash-object` = `sha1("blob <len>\0" + content)`，长度和内容都在哈希里；三个逐字相等就
 不是「长度撞上了」。所以真正瓶颈不在「内联」，而在**单条消息体积**：10–15KB 稳过，400KB 以上过不了。
 以前把「大文件不行」一律说成「连接器不行」，是把一个体积问题错记成了通道问题。
 
@@ -25,41 +25,52 @@
 | 路径 | 大小(B) | 说明 |
 |---|---|---|
 | `tools/era_check.py` | 8116 | 年号–公元换算校验 |
-| `tools/symbol_guard.py` | 13641 | 符号闸门（模块级符号覆盖、全半角、异体） |
-| `tools/primary_ledger.py` | 13247 | 1441 轮新增。一手性缺口现算台账，`--json/--check/--write`，纯只读，FAIL 退出码 1 |
-| `tools/gate_all.py` | 10289 | **1501 轮新增**。36 闸总控（含第二十层 T13 实录反查）。远端为存档副本：跑它需要本地全套 `ms30_*`／`ms31_*`／`ms32_*` 与 `statute_library.json`，单独在远端跑不起来 |
-| `tools/ms32_yearhead_gate_1498.py` | 14358 | **1501 轮新增**。年首跨度闸·第十九层，127 断言。依赖 `ms32_midqi_1281_1493.py` 的 `build()` 朔表 |
-| `tools/t13_shilu_1500.py` | 6888 | **1501 轮新增**。T13 实录反查·第二十层，70 断言。依赖 `lib/raw_volume/ms30/sl/224-230.txt` |
+| `tools/symbol_guard.py` | 14461 | 符号闸门（2037 增强版：链式改写/顺序复用/互斥分支 def 三类降 INFO） |
+| `tools/primary_ledger.py` | 13247 | 一手性缺口现算台账，`--json/--check/--write`，纯只读，FAIL 退出码 1 |
+| `tools/gate_all.py` | 10289 | 36 闸总控（含第二十层 T13 实录反查）。远端为存档副本：跑它需要本地全套 `ms30_*`／`ms31_*`／`ms32_*` 与 `statute_library.json`，单独在远端跑不起来 |
+| `tools/ms32_yearhead_gate_1498.py` | 14358 | 年首跨度闸·第十九层，127 断言。依赖 `ms32_midqi_1281_1493.py` 的 `build()` 朔表 |
+| `tools/t13_shilu_1500.py` | 6888 | T13 实录反查·第二十层，70 断言。依赖 `lib/raw_volume/ms30/sl/224-230.txt` |
 | `knowledge_base/` 4 篇 | — | 明代服饰知识库 V1.0 上/下篇、明末社会服饰速查表 V1.0、V1.1 增补补丁 |
 
 ## 二、仅本地（未上传）—— 以本地为准
 
-| 路径 | 大小(B) | 校验 | 版本/说明 |
-|---|---|---|---|
-| `statute_lookup.py` | 379827 | md5 `0b6b0f3c0670b1481704b6da5ea83dc8`（1459 后未再改） | 法条库主程序；`--selfcheck` 末行「自检：✅ 通过」 |
-| `data/statute_library.json` | ≈1071K | **不记死值**（每轮 `round_notes` 增补就变，一律本地 `md5sum` 为准） | 1501 轮口径：23 条；round_notes 40 条；T13 仍 secondary_only |
-| `knowledge_base/明代服饰/明代服饰法条原件库_V1.0.md` | 591931 | md5 `d093110a9f333b5b0204a9e2733df64a` | V2.92／84 节（**自 1500 起已落后于 json，只改 json 未同步 md**） |
-| `ms32_midqi_1281_1493.py` 及全部 `ms30_*`／`ms31_*`／`ms32_*` | — | — | 历法/年首系列，多为 6–20KB，下次可陆续上 |
-| `knowledge_base/明代服饰/*_149x.md`、`*_150x.md` 等各轮笔记 | — | — | 1446–1501 各轮笔记 |
+> 派生值（字节数、md5、条目数）随轮次变，**不写死在本表**；取法：本地 `md5sum <文件>` 与 `wc -c`，结构特征见第三节。
 
-## 三、为什么大文件没上
+| 路径 | 性质 | 版本/说明 |
+|---|---|---|
+| `statute_lookup.py` | 查表引擎 + 巨型断言集；`--selfcheck` 末行「自检：✅ 通过」 | 2038 解剖见第三节；旧 1501 记录 379,827B／md5 `0b6b0f3c…` 已过期，以本地为准 |
+| `data/statute_library.json` | 法条库本体（statutes 23 条 + audit + count_meta） | 每轮 round_notes 增补就变，一律本地 `md5sum` 为准；T13 仍 secondary_only |
+| `knowledge_base/明代服饰/明代服饰法条原件库_V1.0.md` | 人工可读导出 | **自 1500 起已落后 json，只改 json 未同步 md**；进仓价值最低，暂不进 |
+| `ms32_midqi_1281_1493.py` 及全部 `ms30_*`／`ms31_*`／`ms32_*` | 历法/年首系列 | 多为 6–20KB，下次可陆续上 |
+| `knowledge_base/明代服饰/*_149x.md`、`*_150x.md` 等各轮笔记 | — | 各轮笔记 |
 
+## 三、2038 轮大文件解剖（进仓方案评估）
+
+### statute_lookup.py 结构（2038 实测，结构特征不随轮次漂移）
+- 巨型闸门函数 `dist_check`（约行 1276→12433）独占约 1.1 万行、约 60 万字节（占全文件约 75.8%）；其余查表/自检/台账函数合计约 190KB。
+- `dist_check` 内嵌逐条硬编码断言：`fails.append` 两千余条、`oks.append` 百余条、硬编码数字断言约五百行；函数内直接 `open` 本地 raw 语料，强依赖本地全套 ms30/31/32，远端单独跑不起来。
+- 这是规则/回归断言集，不是外部数据文件；切模块前须先抽公共加载层（局部变量跨段复用耦合）。
+
+### 通道口径（沿用 1501 实测）
 `create_or_update_file` 只收内联 `content`（服务端自行 base64），没有「读我本地路径」的参数。
-单条消息能带的正文有限：10–15KB 稳，380KB 源码、592KB md、1MB json 过不了。
-拆卷上传要人工 `cat` 合并，比本地留一份更容易出错，暂不采用。
+单条消息：10–15KB 稳，400KB 以上过不了。拆卷上传要人工 `cat` 合并，比本地留一份更容易出错。
+**这是体积限制，不是通道限制。**
 
-**这是体积限制，不是通道限制。**（1442 轮旧写法「连接器不行」是误判，已在 1501 轮改正。）
-
-下一手候选：把 `statute_lookup.py` 拆成模块（拆分本来有架构收益），而不是为了上传而切文件。
+### 四个方案（2038 评估，未照单全收）
+- **A 维持部分镜像＋更新台账**：零风险；本轮采纳台账更新。
+- **B lookup.py 按断言段拆模块**：架构收益本就有；先抽公共加载层，再按断言段切 ≤15KB 模块进 `tools/gates/`；单轮做不完，挂专门一轮，模块边界交 API 出方案。
+- **C LFS／Git Data 分块**：MCP 只收内联 content、无 LFS/分块参数，env token 401；此通道不可行，除非在本地 git 环境手动推。
+- **D 精简索引导出**：json 只导 statutes 元数据小快照进仓做核对索引，本体留本地；可作 B 落地前的过渡。
+- **2038 决策**：不拆不推大本体；md 暂不进仓；待 B 或 D 落地后本体再进仓。
 
 ## 四、怎么核验本地副本 / 远端副本
 
 ```bash
 cd jinghua_engine
-python3 -c "import hashlib;print(hashlib.md5(open('statute_lookup.py','rb').read()).hexdigest())"   # 对上 0b6b0f3c… 即一致
-python3 primary_ledger.py --check        # 预期：FAIL 0，WARN 4
+python3 -c "import hashlib;print(hashlib.md5(open('statute_lookup.py','rb').read()).hexdigest())"
+python3 primary_ledger.py --check        # 预期：FAIL 0
 python3 statute_lookup.py --selfcheck    # 预期末行：「自检：✅ 通过」
-python3 gate_all.py --quiet              # 预期：「✅ 全部闸门通过」，共 36 闸
+python3 gate_all.py --quiet              # 预期：「✅ 全部闸门通过」
 ```
 
 远端副本核验：`git hash-object <本地文件>` 与 GitHub 返回的 `blob sha` 逐字相等。
